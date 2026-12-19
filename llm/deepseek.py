@@ -36,11 +36,21 @@ class DeepSeekModelClient(ModelClient):
             max_output_tokens=1024,
         )
 
+        if response.status == "failed" :
+            message = response.error.message if response.error else "Unknown error"
+            raise RuntimeError(f"Model Request Failed: {message}")
+
+        incomplete_reason = None
+        if response.status ==  "incomplete":
+            details = response.incomplete_details
+            incomplete_reason = (details.reason if details else None) or "unknown"
+
         output = [
             item.model_dump(exclude_none=True)
             for item in response.output
         ]
 
         return ModelResponse(
-            output=cast(list[ModelOutputItem], output)
+            output=cast(list[ModelOutputItem], output),
+            incomplete_reason = incomplete_reason
         )

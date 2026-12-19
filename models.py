@@ -96,3 +96,4 @@ ModelOutputItem = AssistantMessage | ReasoningItem | FunctionCall | CustomToolCa
 @dataclass
 class ModelResponse:
     output: list[ModelOutputItem]
+    incomplete_reason: str | None = None

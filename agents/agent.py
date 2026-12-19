@@ -9,6 +9,8 @@ from ..models import (
 )
 from ..tools.registry import ToolRegistry
 
+class IncompleteResponse(RuntimeError):
+    """The model's output was cut off before it finished."""
 
 class MaxTurnExceeded(RuntimeError):
     """The model kept calling tools without giving a final answer."""
@@ -41,6 +43,11 @@ class Agent:
             final_text: OutputText | None = None
             called_a_tool = False
 
+            if model_response.incomplete_reason is not None:
+                raise IncompleteResponse(
+                    f"Model output was cut off:({model_response.incomplete_reason})."
+                    "No toolcall from this response was executed"
+                )
             for output in model_response.output:
                 if output["type"] == "message":
                     self.history.append(output)
