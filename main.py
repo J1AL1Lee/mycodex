@@ -1,4 +1,5 @@
 import os
+import argparse
 from pathlib import Path
 from .agents.agent import Agent
 from .llm.deepseek import DeepSeekModelClient
@@ -9,6 +10,7 @@ from .models import ExecutionContext
 
 
 def main() -> None:
+    args = parse_args()
     api_key = os.environ.get("DEEPSEEK_API_KEY")
 
     if not api_key:
@@ -25,18 +27,20 @@ def main() -> None:
         execute_apply_patch,
     )
 
-    model = DeepSeekModelClient(api_key=api_key)
+    model = DeepSeekModelClient(max_output_tokens = args.max_output_tokens, api_key=api_key)
 
     context = ExecutionContext(
         workspace_root=workspace,
         cwd=workspace,
         command_approval=confirm_command,
+        timeout_ms = args.shell_timeout * 1000,
     )
 
     agent = Agent(
         model_client=model,
         tool_registry=registry,
         context=context,
+        max_turn = args.max_turns,
     )
 
     print(f"MyCodex workspace: {workspace}")
@@ -65,6 +69,19 @@ def main() -> None:
             print(result["text"])
         except Exception as error:
             print(f"Error: {error}")
+
+def positive_int(value: str)->int:
+    number = int(value)
+    if number <= 0:
+        raise argparse.ArgumentTypeError("must be greater than 0")
+    return number
+
+def parse_args(argv: list[str] | None = None)->argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="mycodex")
+    parser.add_argument("--max-output-tokens", type=positive_int, default=16_384)
+    parser.add_argument("--shell-timeout", type=positive_int, default=60, help="seconds")
+    parser.add_argument("--max-turns", type=positive_int, default=50)
+    return parser.parse_args(argv)
 
 def confirm_command(command: str) -> bool:
     print("\nModel wants to run:")

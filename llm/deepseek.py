@@ -15,6 +15,7 @@ class DeepSeekModelClient(ModelClient):
     def __init__(
         self,
         api_key: str,
+        max_output_tokens: int = 16_384,
         model: str = "deepseek-v4-flash",
     ):
         self.client = OpenAI(
@@ -22,6 +23,7 @@ class DeepSeekModelClient(ModelClient):
             base_url="https://api.deepseek.com",
         )
         self.model = model
+        self.max_output_tokens = max_output_tokens
 
     def generate(
         self,
@@ -33,7 +35,7 @@ class DeepSeekModelClient(ModelClient):
             input=history,
             tools=tool_space,
             reasoning={"effort": "none"},
-            max_output_tokens=1024,
+            max_output_tokens=self.max_output_tokens,
         )
 
         if response.status == "failed" :

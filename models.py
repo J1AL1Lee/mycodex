@@ -85,7 +85,7 @@ ResponseItem = (
 class ExecutionContext:
     workspace_root: Path
     cwd: Path
-    timeout_ms: int = 10_000
+    timeout_ms: int = 60_000
     max_output_bytes: int = 50_000
     command_approval: CommandApproval | None = None
 
