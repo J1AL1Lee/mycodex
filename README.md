@@ -25,7 +25,7 @@ It is intentionally small and educational, not a production coding agent.
 
 ## Requirements
 
-- Python 3.10 or newer
+- Python 3.11 or newer
 - A DeepSeek API key
 
 ## Install
@@ -101,4 +101,4 @@ mycodex/
 
 `apply_patch` intentionally supports only a small subset of the official format. It does not support `*** Move to`, `*** End of File`, or named `@@` context headers.
 
-The shell tool executes model-generated commands through `subprocess` without sandboxing or interactive approval. Use MyCodex only in a controlled learning workspace, never in production or around important data.
+Every shell command requires interactive approval before it runs, but there is no sandbox: an approved command runs with your full user permissions. `apply_patch` edits files inside the workspace without asking. Use MyCodex only in a controlled learning workspace, never in production or around important data.
