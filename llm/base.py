@@ -7,6 +7,7 @@ class ModelClient(ABC):
             self,
             history: list[ResponseItem],
             tool_space: list[ToolSpec],
+            instructions: str,
     ) -> ModelResponse:
         ...
 

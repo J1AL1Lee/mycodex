@@ -23,12 +23,14 @@ class Agent:
         tool_registry: ToolRegistry,
         context: ExecutionContext,
         max_turn: int = 50,
+        instructions: str = ""
     ):
         self.model_client = model_client
         self.tool_registry = tool_registry
         self.context = context
         self.max_turn = max_turn
         self.history: list[ResponseItem] = []
+        self.instructions = instructions
 
     def run(self, user_message: InputText) -> OutputText:
         self.history.append(
@@ -39,6 +41,7 @@ class Agent:
             model_response: ModelResponse = self.model_client.generate(
                 self.history,
                 self.tool_registry.specs(),
+                self.instructions,
             )
             final_text: OutputText | None = None
             called_a_tool = False

@@ -29,6 +29,7 @@ class DeepSeekModelClient(ModelClient):
         self,
         history: list[ResponseItem],
         tool_space: list[ToolSpec],
+        instructions: str,
     ) -> ModelResponse:
         response = self.client.responses.create(
             model=self.model,
@@ -36,6 +37,7 @@ class DeepSeekModelClient(ModelClient):
             tools=tool_space,
             reasoning={"effort": "none"},
             max_output_tokens=self.max_output_tokens,
+            instructions=instructions,
         )
 
         if response.status == "failed" :

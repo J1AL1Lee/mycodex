@@ -40,6 +40,7 @@ class IncompleteTests(unittest.TestCase):
             model_client=model,
             tool_registry=registry,
             context=ExecutionContext(workspace_root=root, cwd=root),
+            instructions="Hi",
         )
 
         with self.assertRaises(IncompleteResponse):
@@ -48,6 +49,8 @@ class IncompleteTests(unittest.TestCase):
         self.assertEqual(calls, [])
         
         self.assertEqual(len(agent.history), 1)
+        
+        self.assertEqual(model.last_instructions, "Hi")
         
     # 写在 IncompleteTests 类里面
     def test_deepseek_reports_truncation(self) -> None:
@@ -62,9 +65,14 @@ class IncompleteTests(unittest.TestCase):
         with patch.object(
             client.client.responses, "create", return_value=fake_response
         ) as create:
-            response = client.generate([], [])
+            response = client.generate([], [], "Hi")
 
         self.assertEqual(response.incomplete_reason, "max_output_tokens")
         self.assertEqual(create.call_args.kwargs["max_output_tokens"], 123)
+        
+        self.assertEqual(create.call_args.kwargs["instructions"], "Hi")
+
+        
+        
 
 

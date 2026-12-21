@@ -7,7 +7,7 @@ from .tools.apply_patch import apply_patch_spec, execute_apply_patch
 from .tools.registry import ToolRegistry
 from .tools.shell import execute_shell, shell_spec
 from .models import ExecutionContext
-
+from .agents.prompt import build_instructions
 
 def main() -> None:
     args = parse_args()
@@ -41,6 +41,7 @@ def main() -> None:
         tool_registry=registry,
         context=context,
         max_turn = args.max_turns,
+        instructions=build_instructions(workspace, registry.specs()),
     )
 
     print(f"MyCodex workspace: {workspace}")
