@@ -1,7 +1,10 @@
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
+from mycodex.llm.deepseek import DeepSeekModelClient
 from mycodex.agents.agent import Agent, IncompleteResponse
 from mycodex.llm.tests.fake import FakeModelClient
 from mycodex.models import ExecutionContext, ModelResponse
@@ -45,4 +48,23 @@ class IncompleteTests(unittest.TestCase):
         self.assertEqual(calls, [])
         
         self.assertEqual(len(agent.history), 1)
+        
+    # 写在 IncompleteTests 类里面
+    def test_deepseek_reports_truncation(self) -> None:
+        client = DeepSeekModelClient(api_key="test", max_output_tokens=123)
+
+        fake_response = SimpleNamespace(
+            output=[],
+            status = "incomplete",
+            incomplete_details = SimpleNamespace(reason="max_output_tokens"),
+        )
+
+        with patch.object(
+            client.client.responses, "create", return_value=fake_response
+        ) as create:
+            response = client.generate([], [])
+
+        self.assertEqual(response.incomplete_reason, "max_output_tokens")
+        self.assertEqual(create.call_args.kwargs["max_output_tokens"], 123)
+
 
