@@ -1,5 +1,6 @@
 import os
 import argparse
+import sys
 from pathlib import Path
 from .agents.agent import Agent
 from .llm.deepseek import DeepSeekModelClient
@@ -81,6 +82,21 @@ def run_interactive(agent: Agent):
             print(result["text"])
         except Exception as error:
             print(f"Error: {error}")
+
+def run_once(agent: Agent, prompt: str) -> int:
+    try:
+        result = agent.run(
+            {
+                "type": "input_text",
+                "text": prompt,
+            }
+        )
+    except Exception as error:
+        print(f"Error: {error}", file=sys.stderr)            
+        return 1
+    
+    print(result["text"])             
+    return 0
         
 def positive_int(value: str)->int:
     number = int(value)
