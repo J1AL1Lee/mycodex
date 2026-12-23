@@ -16,7 +16,17 @@ def main() -> None:
     if not api_key:
         print("Error: DEEPSEEK_API_KEY is not set.")
         return
+    agent = build_agent(args, api_key, approval = confirm_command)
+    run_interactive(agent)
+    
+def confirm_command(command: str) -> bool:
+    print("\nModel wants to run:")
+    print(command)
 
+    answer = input("Do you approve? (y/n): ").strip().lower()
+    return answer in {"y", "yes"}
+
+def build_agent(args: argparse.Namespace, api_key: str, approval)->Agent:
     workspace = Path.cwd().resolve()
 
     registry = ToolRegistry()
@@ -32,7 +42,7 @@ def main() -> None:
     context = ExecutionContext(
         workspace_root=workspace,
         cwd=workspace,
-        command_approval=confirm_command,
+        command_approval=approval,
         timeout_ms = args.shell_timeout * 1000,
     )
 
@@ -43,10 +53,11 @@ def main() -> None:
         max_turn = args.max_turns,
         instructions=build_instructions(workspace, registry.specs()),
     )
+    return agent
 
-    print(f"MyCodex workspace: {workspace}")
+def run_interactive(agent: Agent):
+    print(f"MyCodex workspace: {agent.context.workspace_root}")
     print("Type 'exit' or 'quit' to stop.")
-
     while True:
         try:
             prompt = input("\n> ").strip()
@@ -70,7 +81,7 @@ def main() -> None:
             print(result["text"])
         except Exception as error:
             print(f"Error: {error}")
-
+        
 def positive_int(value: str)->int:
     number = int(value)
     if number <= 0:
@@ -83,13 +94,6 @@ def parse_args(argv: list[str] | None = None)->argparse.Namespace:
     parser.add_argument("--shell-timeout", type=positive_int, default=60, help="seconds")
     parser.add_argument("--max-turns", type=positive_int, default=50)
     return parser.parse_args(argv)
-
-def confirm_command(command: str) -> bool:
-    print("\nModel wants to run:")
-    print(command)
-
-    answer = input("Do you approve? (y/n): ").strip().lower()
-    return answer in {"y", "yes"}
 
 if __name__ == "__main__":
     main()
