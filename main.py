@@ -18,7 +18,10 @@ def main() -> None:
         print("Error: DEEPSEEK_API_KEY is not set.")
         return
     agent = build_agent(args, api_key, approval = confirm_command)
-    run_interactive(agent)
+    if args.command == "run":
+        sys.exit(run_once(agent, args.prompt))
+    else:
+        run_interactive(agent)
     
 def confirm_command(command: str) -> bool:
     print("\nModel wants to run:")
@@ -104,11 +107,22 @@ def positive_int(value: str)->int:
         raise argparse.ArgumentTypeError("must be greater than 0")
     return number
 
+def add_limit_options(parser: argparse.ArgumentParser, use_defaults: bool) -> None:
+    def default(value: int):
+        return value if use_defaults else argparse.SUPPRESS
+
+    parser.add_argument("--max-output-tokens", type=positive_int, default=default(16_384))
+    parser.add_argument("--shell-timeout", type=positive_int, default=default(60), help="seconds")
+    parser.add_argument("--max-turns", type=positive_int, default=default(50))
+
 def parse_args(argv: list[str] | None = None)->argparse.Namespace:
     parser = argparse.ArgumentParser(prog="mycodex")
-    parser.add_argument("--max-output-tokens", type=positive_int, default=16_384)
-    parser.add_argument("--shell-timeout", type=positive_int, default=60, help="seconds")
-    parser.add_argument("--max-turns", type=positive_int, default=50)
+    add_limit_options(parser, use_defaults=True)
+
+    subparsers = parser.add_subparsers(dest="command")
+    run_parser = subparsers.add_parser("run", help="run one task and exit")
+    add_limit_options(run_parser, use_defaults=False)
+    run_parser.add_argument("prompt", help="the task to run")
     return parser.parse_args(argv)
 
 if __name__ == "__main__":
