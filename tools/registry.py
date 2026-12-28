@@ -45,7 +45,7 @@ class ToolRegistry:
                 result = handler(call, context)
             except Exception as error:
                 result = f"{error}"
-        
+
         if call["type"] == "function_call":
             return FunctionCallOutput(
                 type="function_call_output",

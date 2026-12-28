@@ -11,13 +11,15 @@ apply_patch_spec: ToolSpec = {
         "Modify files using a patch. "
         "Input must start with '*** Begin Patch' and end with "
         "'*** End Patch'. Supports Add File, Delete File, and Update File."
-    )
+    ),
 }
+
 
 @dataclass(frozen=True, slots=True)
 class UpdateChunk:
     old_lines: list[str]
     new_lines: list[str]
+
 
 def execute_apply_patch(
     call: ToolCall,
@@ -40,9 +42,7 @@ def execute_apply_patch(
         ]
         # Prepare updated file contents before writing anything.
         if len(set(targets)) != len(targets):
-            raise ValueError(
-                "multiple operations on the same file are not allowed"
-            )
+            raise ValueError("multiple operations on the same file are not allowed")
 
         prepared_updates: dict[Path, str] = {}
 
@@ -194,6 +194,7 @@ def resolve_patch_path(
 
     return target_path
 
+
 def parse_update_chunks(body: list[str]) -> list[UpdateChunk]:
     chunks: list[UpdateChunk] = []
 
@@ -265,6 +266,7 @@ def parse_update_chunks(body: list[str]) -> list[UpdateChunk]:
     )
 
     return chunks
+
 
 def apply_update_chunks(
     source_lines: list[str],

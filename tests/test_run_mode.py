@@ -26,4 +26,6 @@ class CliTests(unittest.TestCase):
         workspace = Path.cwd().resolve()
         res = build_instructions(workspace, {}, shell_enabled=False)
         self.assertIn("disabled", res)
-        self.assertNotIn("disabled", build_instructions(Path("/tmp"), [], shell_enabled=True))
+        self.assertNotIn(
+            "disabled", build_instructions(Path("/tmp"), [], shell_enabled=True)
+        )

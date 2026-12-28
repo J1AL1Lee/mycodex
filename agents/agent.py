@@ -13,6 +13,7 @@ from ..tools.registry import ToolRegistry
 class IncompleteResponse(RuntimeError):
     """The model's output was cut off before it finished."""
 
+
 class MaxTurnExceeded(RuntimeError):
     """The model kept calling tools without giving a final answer."""
 
@@ -24,7 +25,7 @@ class Agent:
         tool_registry: ToolRegistry,
         context: ExecutionContext,
         max_turn: int = 50,
-        instructions: str = ""
+        instructions: str = "",
     ):
         self.model_client = model_client
         self.tool_registry = tool_registry

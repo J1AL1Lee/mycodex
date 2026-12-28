@@ -6,6 +6,7 @@ from typing import Any, Literal, NotRequired, TypedDict
 ToolSpec = dict[str, Any]
 CommandApproval = Callable[[str], bool]
 
+
 class InputText(TypedDict):
     type: Literal["input_text"]
     text: str

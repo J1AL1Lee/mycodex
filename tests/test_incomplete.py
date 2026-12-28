@@ -21,9 +21,9 @@ class IncompleteTests(unittest.TestCase):
 
         registry = ToolRegistry()
         registry.register("echo", {"type": "function", "name": "echo"}, record_call)
-        
+
         truncated = ModelResponse(
-            output = [
+            output=[
                 {
                     "type": "function_call",
                     "call_id": "call_1",
@@ -31,7 +31,7 @@ class IncompleteTests(unittest.TestCase):
                     "arguments": "{}",
                 }
             ],
-            incomplete_reason="max_output_tokens"
+            incomplete_reason="max_output_tokens",
         )
 
         model = FakeModelClient(responses=[truncated])
@@ -47,19 +47,19 @@ class IncompleteTests(unittest.TestCase):
             agent.run({"type": "input_text", "text": "go"})
 
         self.assertEqual(calls, [])
-        
+
         self.assertEqual(len(agent.history), 1)
-        
+
         self.assertEqual(model.last_instructions, "Hi")
-        
+
     # 写在 IncompleteTests 类里面
     def test_deepseek_reports_truncation(self) -> None:
         client = DeepSeekModelClient(api_key="test", max_output_tokens=123)
 
         fake_response = SimpleNamespace(
             output=[],
-            status = "incomplete",
-            incomplete_details = SimpleNamespace(reason="max_output_tokens"),
+            status="incomplete",
+            incomplete_details=SimpleNamespace(reason="max_output_tokens"),
         )
 
         with patch.object(
@@ -69,10 +69,5 @@ class IncompleteTests(unittest.TestCase):
 
         self.assertEqual(response.incomplete_reason, "max_output_tokens")
         self.assertEqual(create.call_args.kwargs["max_output_tokens"], 123)
-        
+
         self.assertEqual(create.call_args.kwargs["instructions"], "Hi")
-
-        
-        
-
-

@@ -59,7 +59,7 @@ class AgentTests(unittest.TestCase):
                 tool_registry=registry,
                 context=ExecutionContext(
                     workspace_root=root,
-                    cwd=root,             
+                    cwd=root,
                 ),
             )
 
@@ -84,11 +84,15 @@ class AgentTests(unittest.TestCase):
                     "message",
                 ],
             )
+
+
 def execute_fake(
     call: ToolCall,
     context: ExecutionContext,
 ) -> str:
     return "handler excuted"
+
+
 class MaxTurnTests(unittest.TestCase):
     def test_agent_stops_after_max_turn(self) -> None:
         # ---- Arrange ----
@@ -124,5 +128,7 @@ class MaxTurnTests(unittest.TestCase):
 
         # 模型应该恰好被调用了几次？
         self.assertEqual(model.index, 3)
+
+
 if __name__ == "__main__":
     unittest.main()

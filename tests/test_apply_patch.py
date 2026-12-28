@@ -49,9 +49,7 @@ class ApplyPatchTests(unittest.TestCase):
         target.write_text("remove me\n", encoding="utf-8")
 
         result = self.run_patch(
-            "*** Begin Patch\n"
-            "*** Delete File: remove.txt\n"
-            "*** End Patch"
+            "*** Begin Patch\n*** Delete File: remove.txt\n*** End Patch"
         )
 
         self.assertEqual(result, "delete: remove.txt")
@@ -96,10 +94,7 @@ class ApplyPatchTests(unittest.TestCase):
 
     def test_path_cannot_escape_workspace(self) -> None:
         result = self.run_patch(
-            "*** Begin Patch\n"
-            "*** Add File: ../outside.txt\n"
-            "+nope\n"
-            "*** End Patch"
+            "*** Begin Patch\n*** Add File: ../outside.txt\n+nope\n*** End Patch"
         )
 
         self.assertIn("patch path is outside of workspace", result)

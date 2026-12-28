@@ -7,7 +7,6 @@ class FakeModelClient(ModelClient):
         self.responses = responses
         self.index = 0
         self.last_instructions: str | None = None
-        
 
     def generate(
         self,
