@@ -1,5 +1,6 @@
-from ..base import ModelClient
 from ...models import ModelResponse, ResponseItem, ToolSpec
+from ..base import ModelClient
+
 
 class FakeModelClient(ModelClient):
     def __init__(self, responses: list[ModelResponse]):

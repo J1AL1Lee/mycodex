@@ -9,6 +9,7 @@ from ..models import (
 )
 from ..tools.registry import ToolRegistry
 
+
 class IncompleteResponse(RuntimeError):
     """The model's output was cut off before it finished."""
 

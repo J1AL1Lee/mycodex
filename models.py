@@ -1,7 +1,7 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, NotRequired, TypedDict
-from collections.abc import Callable
 
 ToolSpec = dict[str, Any]
 CommandApproval = Callable[[str], bool]

@@ -1,12 +1,12 @@
 from collections.abc import Callable
 
 from ..models import (
-    ToolSpec,
+    CustomToolCallOutput,
     ExecutionContext,
     FunctionCallOutput,
-    CustomToolCallOutput,
     ToolCall,
     ToolCallOutput,
+    ToolSpec,
 )
 
 ToolHandler = Callable[[ToolCall, ExecutionContext], str]

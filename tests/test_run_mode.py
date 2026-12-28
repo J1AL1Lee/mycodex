@@ -1,12 +1,9 @@
-import sys
-import unittest
 import contextlib
 import io
-import tempfile
-
+import unittest
 from pathlib import Path
-from mycodex.main import parse_args
-from mycodex.main import build_instructions, approve_all
+
+from mycodex.main import approve_all, build_instructions, parse_args
 
 
 class CliTests(unittest.TestCase):

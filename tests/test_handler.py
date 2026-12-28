@@ -1,10 +1,10 @@
 import tempfile
 import unittest
 from pathlib import Path
-from mycodex.agents.agent import Agent, MaxTurnExceeded
+
+from mycodex.agents.agent import Agent
 from mycodex.llm.tests.fake import FakeModelClient
 from mycodex.models import ExecutionContext, ModelResponse, ToolCall
-from mycodex.tools.apply_patch import apply_patch_spec, execute_apply_patch
 from mycodex.tools.registry import ToolRegistry
 
 

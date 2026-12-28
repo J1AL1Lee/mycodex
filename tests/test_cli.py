@@ -1,9 +1,7 @@
-import os
-import argparse
-import sys
 import unittest
 
 from mycodex.main import parse_args
+
 
 class CliTests(unittest.TestCase):
     def test_no_command_means_interactive(self) -> None: 
@@ -23,4 +21,4 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args4.max_turns, 3)
     def test_run_requires_prompt(self) -> None: 
         with self.assertRaises(SystemExit):
-            args = parse_args(["run"])
+            parse_args(["run"])

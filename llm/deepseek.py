@@ -2,13 +2,13 @@ from typing import cast
 
 from openai import OpenAI
 
-from .base import ModelClient
 from ..models import (
     ModelOutputItem,
     ModelResponse,
     ResponseItem,
     ToolSpec,
 )
+from .base import ModelClient
 
 
 class DeepSeekModelClient(ModelClient):

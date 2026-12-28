@@ -1,5 +1,6 @@
-import subprocess
 import json
+import subprocess
+
 from ..models import ExecutionContext, ToolCall, ToolSpec
 
 shell_spec: ToolSpec = {
@@ -52,6 +53,7 @@ def execute_shell(
     try:
         completed = subprocess.run(
             command,
+            check=False,
             cwd=context.cwd,
             shell=True,
             capture_output=True,

@@ -4,8 +4,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from mycodex.llm.deepseek import DeepSeekModelClient
 from mycodex.agents.agent import Agent, IncompleteResponse
+from mycodex.llm.deepseek import DeepSeekModelClient
 from mycodex.llm.tests.fake import FakeModelClient
 from mycodex.models import ExecutionContext, ModelResponse
 from mycodex.tools.registry import ToolRegistry

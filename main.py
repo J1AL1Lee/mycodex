@@ -1,14 +1,16 @@
-import os
 import argparse
+import os
 import sys
 from pathlib import Path
+
 from .agents.agent import Agent
+from .agents.prompt import build_instructions
 from .llm.deepseek import DeepSeekModelClient
+from .models import ExecutionContext
 from .tools.apply_patch import apply_patch_spec, execute_apply_patch
 from .tools.registry import ToolRegistry
 from .tools.shell import execute_shell, shell_spec
-from .models import ExecutionContext
-from .agents.prompt import build_instructions
+
 
 def main() -> None:
     args = parse_args()

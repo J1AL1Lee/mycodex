@@ -1,7 +1,8 @@
-from ..models import ExecutionContext, ToolCall, ToolSpec
 from dataclasses import dataclass
-from typing import Literal
 from pathlib import Path
+from typing import Literal
+
+from ..models import ExecutionContext, ToolCall, ToolSpec
 
 apply_patch_spec: ToolSpec = {
     "type": "custom",

@@ -13,7 +13,7 @@ def build_instructions(cwd: Path, tools: list[ToolSpec], shell_enabled: bool) ->
     if shell_enabled:
         shell_rule = ""
     else:
-        shell_rule = shell_rule = (
+        shell_rule = (
         "- Shell commands are disabled in this run. Do not call the shell tool. "
         "You can still edit files with apply_patch. "
         "Say in your final answer that you could not verify your changes."
