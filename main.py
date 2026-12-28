@@ -17,7 +17,14 @@ def main() -> None:
     if not api_key:
         print("Error: DEEPSEEK_API_KEY is not set.")
         return
-    agent = build_agent(args, api_key, approval = confirm_command)
+    if args.command == "run":
+        approval = approve_all if args.yes else deny_all
+        shell_enabled = args.yes
+    else:
+        approval = confirm_command
+        shell_enabled = True
+        
+    agent = build_agent(args, api_key, approval, shell_enabled)
     if args.command == "run":
         sys.exit(run_once(agent, args.prompt))
     else:
@@ -30,7 +37,14 @@ def confirm_command(command: str) -> bool:
     answer = input("Do you approve? (y/n): ").strip().lower()
     return answer in {"y", "yes"}
 
-def build_agent(args: argparse.Namespace, api_key: str, approval)->Agent:
+def deny_all(command: str) -> bool:
+    return False
+
+def approve_all(command) -> bool:
+    print(f"Command: {command}", file=sys.stderr)  
+    return True
+    
+def build_agent(args: argparse.Namespace, api_key: str, approval, shell_enabled: bool)->Agent:
     workspace = Path.cwd().resolve()
 
     registry = ToolRegistry()
@@ -55,7 +69,7 @@ def build_agent(args: argparse.Namespace, api_key: str, approval)->Agent:
         tool_registry=registry,
         context=context,
         max_turn = args.max_turns,
-        instructions=build_instructions(workspace, registry.specs()),
+        instructions=build_instructions(workspace, registry.specs(), shell_enabled),
     )
     return agent
 
@@ -123,6 +137,7 @@ def parse_args(argv: list[str] | None = None)->argparse.Namespace:
     run_parser = subparsers.add_parser("run", help="run one task and exit")
     add_limit_options(run_parser, use_defaults=False)
     run_parser.add_argument("prompt", help="the task to run")
+    run_parser.add_argument("--yes", action="store_true", help="approve every shell command")
     return parser.parse_args(argv)
 
 if __name__ == "__main__":
