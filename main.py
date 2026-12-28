@@ -17,21 +17,22 @@ def main() -> None:
     api_key = os.environ.get("DEEPSEEK_API_KEY")
 
     if not api_key:
-        print("Error: DEEPSEEK_API_KEY is not set.")
-        return
+        print("Error: DEEPSEEK_API_KEY is not set.", file=sys.stderr)
+        sys.exit(1)
     if args.command == "run":
         approval = approve_all if args.yes else deny_all
         shell_enabled = args.yes
     else:
         approval = confirm_command
         shell_enabled = True
-        
+
     agent = build_agent(args, api_key, approval, shell_enabled)
     if args.command == "run":
         sys.exit(run_once(agent, args.prompt))
     else:
         run_interactive(agent)
-    
+
+
 def confirm_command(command: str) -> bool:
     print("\nModel wants to run:")
     print(command)
@@ -39,14 +40,19 @@ def confirm_command(command: str) -> bool:
     answer = input("Do you approve? (y/n): ").strip().lower()
     return answer in {"y", "yes"}
 
+
 def deny_all(command: str) -> bool:
     return False
 
+
 def approve_all(command) -> bool:
-    print(f"Command: {command}", file=sys.stderr)  
+    print(f"Command: {command}", file=sys.stderr)
     return True
-    
-def build_agent(args: argparse.Namespace, api_key: str, approval, shell_enabled: bool)->Agent:
+
+
+def build_agent(
+    args: argparse.Namespace, api_key: str, approval, shell_enabled: bool
+) -> Agent:
     workspace = Path.cwd().resolve()
 
     registry = ToolRegistry()
@@ -57,23 +63,26 @@ def build_agent(args: argparse.Namespace, api_key: str, approval, shell_enabled:
         execute_apply_patch,
     )
 
-    model = DeepSeekModelClient(max_output_tokens = args.max_output_tokens, api_key=api_key)
+    model = DeepSeekModelClient(
+        max_output_tokens=args.max_output_tokens, api_key=api_key
+    )
 
     context = ExecutionContext(
         workspace_root=workspace,
         cwd=workspace,
         command_approval=approval,
-        timeout_ms = args.shell_timeout * 1000,
+        timeout_ms=args.shell_timeout * 1000,
     )
 
     agent = Agent(
         model_client=model,
         tool_registry=registry,
         context=context,
-        max_turn = args.max_turns,
+        max_turn=args.max_turns,
         instructions=build_instructions(workspace, registry.specs(), shell_enabled),
     )
     return agent
+
 
 def run_interactive(agent: Agent):
     print(f"MyCodex workspace: {agent.context.workspace_root}")
@@ -102,6 +111,7 @@ def run_interactive(agent: Agent):
         except Exception as error:
             print(f"Error: {error}")
 
+
 def run_once(agent: Agent, prompt: str) -> int:
     try:
         result = agent.run(
@@ -111,27 +121,34 @@ def run_once(agent: Agent, prompt: str) -> int:
             }
         )
     except Exception as error:
-        print(f"Error: {error}", file=sys.stderr)            
+        print(f"Error: {error}", file=sys.stderr)
         return 1
-    
-    print(result["text"])             
+
+    print(result["text"])
     return 0
-        
-def positive_int(value: str)->int:
+
+
+def positive_int(value: str) -> int:
     number = int(value)
     if number <= 0:
         raise argparse.ArgumentTypeError("must be greater than 0")
     return number
 
+
 def add_limit_options(parser: argparse.ArgumentParser, use_defaults: bool) -> None:
     def default(value: int):
         return value if use_defaults else argparse.SUPPRESS
 
-    parser.add_argument("--max-output-tokens", type=positive_int, default=default(16_384))
-    parser.add_argument("--shell-timeout", type=positive_int, default=default(60), help="seconds")
+    parser.add_argument(
+        "--max-output-tokens", type=positive_int, default=default(16_384)
+    )
+    parser.add_argument(
+        "--shell-timeout", type=positive_int, default=default(60), help="seconds"
+    )
     parser.add_argument("--max-turns", type=positive_int, default=default(50))
 
-def parse_args(argv: list[str] | None = None)->argparse.Namespace:
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="mycodex")
     add_limit_options(parser, use_defaults=True)
 
@@ -139,8 +156,11 @@ def parse_args(argv: list[str] | None = None)->argparse.Namespace:
     run_parser = subparsers.add_parser("run", help="run one task and exit")
     add_limit_options(run_parser, use_defaults=False)
     run_parser.add_argument("prompt", help="the task to run")
-    run_parser.add_argument("--yes", action="store_true", help="approve every shell command")
+    run_parser.add_argument(
+        "--yes", action="store_true", help="approve every shell command"
+    )
     return parser.parse_args(argv)
+
 
 if __name__ == "__main__":
     main()
