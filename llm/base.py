@@ -11,3 +11,7 @@ class ModelClient(ABC):
         tool_space: list[ToolSpec],
         instructions: str,
     ) -> ModelResponse: ...
+
+
+class ModelError(RuntimeError):
+    """Calling the model failed: network, authentication, rate limit, or a failed response."""

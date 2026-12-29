@@ -1,3 +1,4 @@
+import openai
 from typing import cast
 
 from openai import OpenAI
@@ -8,7 +9,7 @@ from ..models import (
     ResponseItem,
     ToolSpec,
 )
-from .base import ModelClient
+from .base import ModelClient, ModelError
 
 
 class DeepSeekModelClient(ModelClient):
@@ -31,18 +32,21 @@ class DeepSeekModelClient(ModelClient):
         tool_space: list[ToolSpec],
         instructions: str,
     ) -> ModelResponse:
-        response = self.client.responses.create(
-            model=self.model,
-            input=history,
-            tools=tool_space,
-            reasoning={"effort": "none"},
-            max_output_tokens=self.max_output_tokens,
-            instructions=instructions,
-        )
+        try:
+            response = self.client.responses.create(
+                model=self.model,
+                input=history,
+                tools=tool_space,
+                reasoning={"effort": "none"},
+                max_output_tokens=self.max_output_tokens,
+                instructions=instructions,
+            )
+        except openai.APIError as error:
+            raise ModelError(f"Model request failed: {error}") from error
 
         if response.status == "failed":
             message = response.error.message if response.error else "Unknown error"
-            raise RuntimeError(f"Model Request Failed: {message}")
+            raise ModelError(f"Model Request Failed: {message}")
 
         incomplete_reason = None
         if response.status == "incomplete":
