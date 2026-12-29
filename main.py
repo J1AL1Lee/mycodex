@@ -14,7 +14,7 @@ from .tools.registry import ToolRegistry
 from .tools.shell import execute_shell, shell_spec
 
 
-class ExitCode(IntEnum) :
+class ExitCode(IntEnum):
     OK = 0
     ERROR = 1
     USAGE = 2
@@ -22,7 +22,7 @@ class ExitCode(IntEnum) :
     MODEL_API = 4
     TRUNCATED = 5
     MAX_TURNS = 6
-    
+
 
 def main() -> None:
     args = parse_args()
