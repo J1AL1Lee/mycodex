@@ -8,6 +8,7 @@ from ..models import (
     ModelResponse,
     ResponseItem,
     ToolSpec,
+    Usage,
 )
 from .base import ModelClient, ModelError
 
@@ -54,8 +55,22 @@ class DeepSeekModelClient(ModelClient):
             incomplete_reason = (details.reason if details else None) or "unknown"
 
         output = [item.model_dump(exclude_none=True) for item in response.output]
+        
+        usage = None
+        if response.usage is not None:
+            cached_tokens = 0
+            reasoning_tokens = 0
+            if response.usage.input_tokens_details is not None:
+                cached_tokens = response.usage.input_tokens_details.cached_tokens
+                reasoning_tokens = response.usage.output_tokens_details.reasoning_tokens
+            usage = Usage(response.usage.input_tokens, 
+                          cached_tokens,
+                          response.usage.output_tokens,
+                          reasoning_tokens
+                        )
 
         return ModelResponse(
             output=cast(list[ModelOutputItem], output),
             incomplete_reason=incomplete_reason,
+            usage=usage,
         )

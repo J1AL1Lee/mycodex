@@ -60,6 +60,7 @@ class IncompleteTests(unittest.TestCase):
             output=[],
             status="incomplete",
             incomplete_details=SimpleNamespace(reason="max_output_tokens"),
+            usage=None,
         )
 
         with patch.object(
