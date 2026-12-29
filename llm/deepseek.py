@@ -1,6 +1,6 @@
-import openai
 from typing import cast
 
+import openai
 from openai import OpenAI
 
 from ..models import (

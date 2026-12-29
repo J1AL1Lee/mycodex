@@ -1,10 +1,12 @@
 import argparse
 import os
 import sys
+from enum import IntEnum
 from pathlib import Path
 
-from .agents.agent import Agent
+from .agents.agent import Agent, IncompleteResponse, MaxTurnExceeded
 from .agents.prompt import build_instructions
+from .llm.base import ModelError
 from .llm.deepseek import DeepSeekModelClient
 from .models import ExecutionContext
 from .tools.apply_patch import apply_patch_spec, execute_apply_patch
@@ -12,13 +14,23 @@ from .tools.registry import ToolRegistry
 from .tools.shell import execute_shell, shell_spec
 
 
+class ExitCode(IntEnum) :
+    OK = 0
+    ERROR = 1
+    USAGE = 2
+    CONFIG = 3
+    MODEL_API = 4
+    TRUNCATED = 5
+    MAX_TURNS = 6
+    
+
 def main() -> None:
     args = parse_args()
     api_key = os.environ.get("DEEPSEEK_API_KEY")
 
     if not api_key:
         print("Error: DEEPSEEK_API_KEY is not set.", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(ExitCode.CONFIG)
     if args.command == "run":
         approval = approve_all if args.yes else deny_all
         shell_enabled = args.yes
@@ -112,7 +124,7 @@ def run_interactive(agent: Agent):
             print(f"Error: {error}")
 
 
-def run_once(agent: Agent, prompt: str) -> int:
+def run_once(agent: Agent, prompt: str) -> ExitCode:
     try:
         result = agent.run(
             {
@@ -120,12 +132,21 @@ def run_once(agent: Agent, prompt: str) -> int:
                 "text": prompt,
             }
         )
+    except IncompleteResponse as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return ExitCode.TRUNCATED
+    except MaxTurnExceeded as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return ExitCode.MAX_TURNS
+    except ModelError as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return ExitCode.MODEL_API
     except Exception as error:
         print(f"Error: {error}", file=sys.stderr)
-        return 1
+        return ExitCode.ERROR
 
     print(result["text"])
-    return 0
+    return ExitCode.OK
 
 
 def positive_int(value: str) -> int:

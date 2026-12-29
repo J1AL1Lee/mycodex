@@ -119,13 +119,32 @@ The final answer goes to stdout, and errors go to stderr, so you can save just t
 mycodex run "Summarize what main.py does" > summary.txt
 ```
 
-Exit codes:
+### Exit codes
 
-| Code | Meaning |
-| --- | --- |
-| `0` | The task finished and the final answer was printed |
-| `1` | The task failed: missing API key, API error, truncated output, or too many model calls |
-| `2` | Invalid command-line arguments |
+Each kind of failure has its own exit code, so a script can decide what to do next:
+
+| Code | Name | Meaning | What to do |
+| --- | --- | --- | --- |
+| `0` | `OK` | The task finished and the final answer was printed | Nothing |
+| `1` | `ERROR` | An unexpected error | Read the message on stderr |
+| `2` | `USAGE` | Invalid command-line arguments | Check `mycodex run --help` |
+| `3` | `CONFIG` | `DEEPSEEK_API_KEY` is not set | Set the API key |
+| `4` | `MODEL_API` | The model API call failed: network error, invalid key, rate limit, or a failed response | Check the key, or retry later |
+| `5` | `TRUNCATED` | The model's output was cut off | Retry with a larger `--max-output-tokens` |
+| `6` | `MAX_TURNS` | The model made too many calls without a final answer | Retry with a larger `--max-turns`, or split the task |
+
+Codes `2` and `3` also apply to interactive mode, because they happen before a session starts. The other failure codes are only returned by `run`; in interactive mode, errors are printed and the session continues.
+
+For example, a script can retry a truncated answer with a larger limit:
+
+```bash
+mycodex run "Explain main.py" > answer.txt
+if [ $? -eq 5 ]; then
+    mycodex run --max-output-tokens 65536 "Explain main.py" > answer.txt
+fi
+```
+
+These numbers are part of the command-line interface. Changing them would break scripts that rely on them.
 
 ### Options
 
@@ -137,7 +156,7 @@ These options work in both modes. In run mode they can go before or after `run`.
 | `--shell-timeout SECONDS` | `60` | Time limit for each shell command |
 | `--max-turns N` | `50` | Maximum model calls for one task before giving up |
 
-If a response is cut off by `--max-output-tokens`, MyCodex stops with an error instead of running a partial tool call. Raise the limit and try again.
+If a response is cut off by `--max-output-tokens`, MyCodex stops with an error (exit code `5` in run mode) instead of running a partial tool call. Raise the limit and try again.
 
 ## Development
 
