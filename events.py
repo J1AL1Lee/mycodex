@@ -11,7 +11,7 @@ class NullLogger(EventLogger):
     def log(self, event: str, **fields: Any) -> None:
         ...
 
-class JsonLogger(EventLogger):
+class JsonlLogger(EventLogger):
     def __init__(self, stream: TextIO):
         self.stream = stream
     

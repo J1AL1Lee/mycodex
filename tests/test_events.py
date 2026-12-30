@@ -4,14 +4,14 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 
-from mycodex.events import JsonLogger, ListLogger, NullLogger
+from mycodex.events import JsonlLogger, ListLogger, NullLogger
 
 
-class JsonLoggerTests(unittest.TestCase):
+class JsonlLoggerTests(unittest.TestCase):
     def setUp(self) -> None:
         # StringIO behaves like an open text file, but keeps the text in memory.
         self.stream = io.StringIO()
-        self.logger = JsonLogger(self.stream)
+        self.logger = JsonlLogger(self.stream)
 
     def lines(self) -> list[str]:
         return self.stream.getvalue().splitlines()
