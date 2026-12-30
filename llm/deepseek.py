@@ -55,7 +55,7 @@ class DeepSeekModelClient(ModelClient):
             incomplete_reason = (details.reason if details else None) or "unknown"
 
         output = [item.model_dump(exclude_none=True) for item in response.output]
-        
+
         usage = None
         if response.usage is not None:
             cached_tokens = 0
@@ -63,11 +63,12 @@ class DeepSeekModelClient(ModelClient):
             if response.usage.input_tokens_details is not None:
                 cached_tokens = response.usage.input_tokens_details.cached_tokens
                 reasoning_tokens = response.usage.output_tokens_details.reasoning_tokens
-            usage = Usage(response.usage.input_tokens, 
-                          cached_tokens,
-                          response.usage.output_tokens,
-                          reasoning_tokens
-                        )
+            usage = Usage(
+                response.usage.input_tokens,
+                cached_tokens,
+                response.usage.output_tokens,
+                reasoning_tokens,
+            )
 
         return ModelResponse(
             output=cast(list[ModelOutputItem], output),

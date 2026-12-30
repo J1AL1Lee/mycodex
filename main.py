@@ -1,13 +1,17 @@
 import argparse
+import contextlib
 import os
 import sys
+from collections.abc import Iterator
 from enum import IntEnum
 from pathlib import Path
 
 from .agents.agent import Agent, IncompleteResponse, MaxTurnExceeded
 from .agents.prompt import build_instructions
+from .events import EventLogger, JsonlLogger, NullLogger
 from .llm.base import ModelError
 from .llm.deepseek import DeepSeekModelClient
+from .llm.pricing import DEEPSEEK_FLASH_PEAK
 from .models import ExecutionContext
 from .tools.apply_patch import apply_patch_spec, execute_apply_patch
 from .tools.registry import ToolRegistry
@@ -24,6 +28,16 @@ class ExitCode(IntEnum):
     MAX_TURNS = 6
 
 
+@contextlib.contextmanager
+def open_logger(path: str | None) -> Iterator[EventLogger]:
+    if path is None:
+        yield NullLogger()
+        return
+
+    with open(path, "a", encoding="utf-8") as stream:
+        yield JsonlLogger(stream)
+
+
 def main() -> None:
     args = parse_args()
     api_key = os.environ.get("DEEPSEEK_API_KEY")
@@ -37,12 +51,12 @@ def main() -> None:
     else:
         approval = confirm_command
         shell_enabled = True
-
-    agent = build_agent(args, api_key, approval, shell_enabled)
-    if args.command == "run":
-        sys.exit(run_once(agent, args.prompt))
-    else:
-        run_interactive(agent)
+    with open_logger(args.log_file) as logger:
+        agent = build_agent(args, api_key, approval, shell_enabled, logger)
+        if args.command == "run":
+            sys.exit(run_once(agent, args.prompt))
+        else:
+            run_interactive(agent)
 
 
 def confirm_command(command: str) -> bool:
@@ -63,7 +77,11 @@ def approve_all(command) -> bool:
 
 
 def build_agent(
-    args: argparse.Namespace, api_key: str, approval, shell_enabled: bool
+    args: argparse.Namespace,
+    api_key: str,
+    approval,
+    shell_enabled: bool,
+    logger: EventLogger,
 ) -> Agent:
     workspace = Path.cwd().resolve()
 
@@ -92,6 +110,8 @@ def build_agent(
         context=context,
         max_turn=args.max_turns,
         instructions=build_instructions(workspace, registry.specs(), shell_enabled),
+        logger=logger,
+        pricing=DEEPSEEK_FLASH_PEAK,
     )
     return agent
 
@@ -125,6 +145,12 @@ def run_interactive(agent: Agent):
 
 
 def run_once(agent: Agent, prompt: str) -> ExitCode:
+    code = run_and_report(agent, prompt)
+    agent.logger.log("run_finished", exit_code=int(code), exit_name=code.name)
+    return code
+
+
+def run_and_report(agent: Agent, prompt: str) -> ExitCode:
     try:
         result = agent.run(
             {
@@ -156,7 +182,7 @@ def positive_int(value: str) -> int:
     return number
 
 
-def add_limit_options(parser: argparse.ArgumentParser, use_defaults: bool) -> None:
+def add_common_options(parser: argparse.ArgumentParser, use_defaults: bool) -> None:
     def default(value: int):
         return value if use_defaults else argparse.SUPPRESS
 
@@ -167,15 +193,20 @@ def add_limit_options(parser: argparse.ArgumentParser, use_defaults: bool) -> No
         "--shell-timeout", type=positive_int, default=default(60), help="seconds"
     )
     parser.add_argument("--max-turns", type=positive_int, default=default(50))
+    parser.add_argument(
+        "--log-file",
+        default=default(None),
+        help="append JSON Lines events to this file",
+    )
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="mycodex")
-    add_limit_options(parser, use_defaults=True)
+    add_common_options(parser, use_defaults=True)
 
     subparsers = parser.add_subparsers(dest="command")
     run_parser = subparsers.add_parser("run", help="run one task and exit")
-    add_limit_options(run_parser, use_defaults=False)
+    add_common_options(run_parser, use_defaults=False)
     run_parser.add_argument("prompt", help="the task to run")
     run_parser.add_argument(
         "--yes", action="store_true", help="approve every shell command"

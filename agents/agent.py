@@ -30,6 +30,7 @@ class TaskStats:
 def elapsed_ms(start: float) -> int:
     return round((time.perf_counter() - start) * 1000)
 
+
 class IncompleteResponse(RuntimeError):
     """The model's output was cut off before it finished."""
 
@@ -62,29 +63,28 @@ class Agent:
         self.stats = TaskStats()
         start = time.perf_counter()
         self.logger.log("task_started", prompt_chars=len(user_message["text"]))
-        
+
         try:
             result = self._run_turns(user_message)
         except Exception as error:
             self.logger.log(
                 "task_finished",
-                status = "error",
+                status="error",
                 error_type=type(error).__name__,
                 error=str(error),
                 duration_ms=elapsed_ms(start),
-                **asdict(self.stats)
-                )
-            raise 
-        
+                **asdict(self.stats),
+            )
+            raise
+
         self.logger.log(
             "task_finished",
-            status = "ok",
+            status="ok",
             duration_ms=elapsed_ms(start),
-            **asdict(self.stats)
+            **asdict(self.stats),
         )
         return result
-        
-    
+
     def _run_turns(self, user_message: InputText) -> OutputText:
         self.history.append(
             UserMessage(type="message", role="user", content=[user_message])
@@ -123,13 +123,13 @@ class Agent:
                     self.history.append(tool_output)
                     self.logger.log(
                         "tool_call",
-                        turn=turn_count+1,
+                        turn=turn_count + 1,
                         name=output["name"],
                         call_id=output["call_id"],
                         duration_ms=elapsed_ms(start),
-                        output_chars=len(str(tool_output["output"]))
+                        output_chars=len(str(tool_output["output"])),
                     )
-                    
+
                     called_a_tool = True
             turn_count += 1
             if called_a_tool:
@@ -142,7 +142,7 @@ class Agent:
         raise MaxTurnExceeded(
             f"Stopped after {self.max_turn} model calls without a final answer."
         )
-    
+
     def _log_model_call(
         self, turn: int, duration_ms: int, response: ModelResponse
     ) -> None:
@@ -154,7 +154,7 @@ class Agent:
             self.stats.cached_input_tokens += usage.cached_input_tokens
             self.stats.output_tokens += usage.output_tokens
             self.stats.reasoning_tokens += usage.reasoning_tokens
-            
+
             if self.pricing is not None:
                 cost = estimate_cost(usage, self.pricing)
                 self.stats.cost_usd = (self.stats.cost_usd or 0) + cost

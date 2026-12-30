@@ -93,6 +93,7 @@ class ExecutionContext:
 
 ModelOutputItem = AssistantMessage | ReasoningItem | FunctionCall | CustomToolCall
 
+
 @dataclass
 class Usage:
     input_tokens: int
@@ -100,10 +101,9 @@ class Usage:
     output_tokens: int
     reasoning_tokens: int
 
+
 @dataclass
 class ModelResponse:
     output: list[ModelOutputItem]
     incomplete_reason: str | None = None
     usage: Usage | None = None
-    
-

@@ -22,6 +22,7 @@ It is intentionally small and educational, not a production coding agent.
 - System prompt that tells the model its workspace, operating system, tools, and to verify its own changes
 - Truncated model output is detected, and tool calls from a truncated response are never executed
 - Configurable output token limit, shell timeout, and maximum number of model calls
+- Optional JSON Lines event log with every model call, tool call, token count, estimated cost, duration, and the final result
 - `shell` function tool with JSON argument validation, approval, timeout, and output limits
 - `apply_patch` custom tool with safe workspace-relative paths
 - `apply_patch` support for add, delete, and simple update operations
@@ -155,8 +156,78 @@ These options work in both modes. In run mode they can go before or after `run`.
 | `--max-output-tokens N` | `16384` | Maximum tokens the model may generate in one call |
 | `--shell-timeout SECONDS` | `60` | Time limit for each shell command |
 | `--max-turns N` | `50` | Maximum model calls for one task before giving up |
+| `--log-file PATH` | off | Append a JSON Lines event log to this file (see [Logging](#logging)) |
 
 If a response is cut off by `--max-output-tokens`, MyCodex stops with an error (exit code `5` in run mode) instead of running a partial tool call. Raise the limit and try again.
+
+## Logging
+
+With `--log-file`, MyCodex writes one JSON object per line ([JSON Lines](https://jsonlines.org/)) for each step of a task. It works in both modes, and the option can go before or after `run`:
+
+```bash
+mycodex run --log-file run.jsonl "Run the tests and report"
+mycodex --log-file chat.jsonl
+```
+
+The file is opened in append mode, so later runs are added to the end instead of replacing earlier ones. Each task starts with a `task_started` event. Each line is written and flushed immediately, so the log survives a crash.
+
+A successful run looks like this:
+
+```json
+{"ts": "2026-12-30T09:34:21.102+00:00", "event": "task_started", "prompt_chars": 24}
+{"ts": "2026-12-30T09:34:22.931+00:00", "event": "model_call", "turn": 1, "duration_ms": 1829, "incomplete_reason": null, "cost_usd": 0.00021254399999999998, "input_tokens": 1520, "cached_input_tokens": 1024, "output_tokens": 48, "reasoning_tokens": 0}
+{"ts": "2026-12-30T09:34:23.344+00:00", "event": "tool_call", "turn": 1, "name": "shell", "call_id": "call_1", "duration_ms": 412, "output_chars": 38}
+{"ts": "2026-12-30T09:34:24.230+00:00", "event": "model_call", "turn": 2, "duration_ms": 886, "incomplete_reason": null, "cost_usd": 5.7816000000000003e-05, "input_tokens": 1610, "cached_input_tokens": 1536, "output_tokens": 22, "reasoning_tokens": 0}
+{"ts": "2026-12-30T09:34:24.231+00:00", "event": "task_finished", "status": "ok", "duration_ms": 3129, "turns": 2, "input_tokens": 3130, "cached_input_tokens": 2560, "output_tokens": 70, "reasoning_tokens": 0, "cost_usd": 0.00027036}
+{"ts": "2026-12-30T09:34:24.231+00:00", "event": "run_finished", "exit_code": 0, "exit_name": "OK"}
+```
+
+When a task fails, `task_finished` has `"status": "error"` with the error, for example:
+
+```json
+{"ts": "2026-12-30T09:40:02.517+00:00", "event": "task_finished", "status": "error", "error_type": "IncompleteResponse", "error": "Model output was cut off:(max_output_tokens).No toolcall from this response was executed", "duration_ms": 2210, "turns": 1, "input_tokens": 900, "cached_input_tokens": 0, "output_tokens": 20, "reasoning_tokens": 0, "cost_usd": 0.000294}
+```
+
+### Events
+
+Every event has `ts` (UTC time in ISO 8601 format) and `event` (the event name).
+
+| Event | When | Fields |
+| --- | --- | --- |
+| `task_started` | A prompt starts | `prompt_chars` |
+| `model_call` | After each model call | `turn`, `duration_ms`, `incomplete_reason`, `cost_usd`, and, when the API reports usage, `input_tokens`, `cached_input_tokens`, `output_tokens`, `reasoning_tokens` |
+| `tool_call` | After each tool call | `turn`, `name`, `call_id`, `duration_ms`, `output_chars` |
+| `task_finished` | A prompt ends, successfully or not | `status` (`ok` or `error`), `error_type` and `error` (on error only), `duration_ms`, `turns`, and the token and cost totals for the task |
+| `run_finished` | `run` mode exits | `exit_code`, `exit_name` (see [Exit codes](#exit-codes)) |
+
+Notes on the fields:
+
+- `reasoning_tokens` is already included in `output_tokens`.
+- A truncated model call is still logged and counted, because it used tokens.
+- If the API does not report usage for a call, its token fields are left out and its `cost_usd` is `null`.
+
+### Cost
+
+`cost_usd` is an **estimate** in US dollars, using the `deepseek-flash` peak-hour prices from the [DeepSeek pricing page](https://api-docs.deepseek.com/quick_start/pricing/) (checked 2026-12-29): $0.30 per million uncached input tokens, $0.006 per million cached input tokens, and $1.20 per million output tokens. Off-peak prices are half of these, so the real cost is the same or lower. The prices are set in `llm/pricing.py`; update them there if DeepSeek changes its prices.
+
+### Privacy
+
+The log records sizes, not content: it does not contain your prompt, shell commands, patches, or tool output. Error messages are recorded in full.
+
+### Reading the log
+
+[jq](https://jqlang.org/) works well with JSON Lines. For example:
+
+```bash
+# Total estimated cost of every task in the file
+jq -s 'map(select(.event == "task_finished") | .cost_usd // 0) | add' run.jsonl
+
+# The slowest tool calls
+jq -c 'select(.event == "tool_call") | {name, duration_ms}' run.jsonl | sort -t: -k3 -n | tail -5
+
+# Failed tasks
+jq -c 'select(.event == "task_finished" and .status == "error") | {error_type, error}' run.jsonl
+```
 
 ## Development
 
@@ -166,7 +237,7 @@ The automated test suite is offline: it does not call DeepSeek and does not requ
 python -m unittest discover -s tests -v
 ```
 
-The tests cover `apply_patch` (add, delete, update, path validation, and all-or-nothing preflight), the shell tool and its approval, the agent loop with `FakeModelClient`, tool errors, the turn limit, truncation handling, run mode, and command-line parsing.
+The tests cover `apply_patch` (add, delete, update, path validation, and all-or-nothing preflight), the shell tool and its approval, the agent loop with `FakeModelClient`, tool errors, the turn limit, truncation handling, run mode and exit codes, command-line parsing, token usage and cost estimates, and event logging.
 
 Lint and format with [Ruff](https://docs.astral.sh/ruff/):
 
@@ -181,13 +252,15 @@ uvx ruff format .
 mycodex/
 ├── main.py                 # Command-line interface: interactive and run modes
 ├── __main__.py             # Enables: python -m mycodex
-├── models.py               # Messages, tool calls, and execution context
+├── models.py               # Messages, tool calls, token usage, and execution context
+├── events.py               # Event loggers (JSON Lines, null, and in-memory for tests)
 ├── agents/
 │   ├── agent.py            # Agent loop
 │   └── prompt.py           # System prompt
 ├── llm/
 │   ├── base.py             # ModelClient interface
 │   ├── deepseek.py         # DeepSeek client
+│   ├── pricing.py          # Model prices and cost estimates
 │   └── tests/fake.py       # Deterministic model for tests
 ├── tools/
 │   ├── registry.py         # Tool registration and dispatch

@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from mycodex.agents.agent import Agent
+from mycodex.events import EventLogger, ListLogger
 from mycodex.llm.base import ModelClient, ModelError
 from mycodex.llm.tests.fake import FakeModelClient
 from mycodex.main import ExitCode, run_once
@@ -27,13 +28,18 @@ class RaisingModelClient(ModelClient):
         raise self.error
 
 
-def make_agent(model_client: ModelClient, max_turn: int = 50) -> Agent:
+def make_agent(
+    model_client: ModelClient,
+    max_turn: int = 50,
+    logger: EventLogger | None = None,
+) -> Agent:
     root = Path(tempfile.gettempdir())
     return Agent(
         model_client=model_client,
         tool_registry=ToolRegistry(),
         context=ExecutionContext(workspace_root=root, cwd=root),
         max_turn=max_turn,
+        logger=logger,
     )
 
 
@@ -112,6 +118,18 @@ class RunOnceTests(unittest.TestCase):
         self.assertEqual(code, ExitCode.ERROR)
         self.assertEqual(stdout, "")
         self.assertIn("something odd", stderr)
+
+    def test_run_finished_is_the_last_event(self) -> None:
+        logger = ListLogger()
+        truncated = ModelResponse(output=[], incomplete_reason="max_output_tokens")
+        agent = make_agent(FakeModelClient(responses=[truncated]), logger=logger)
+
+        run_and_capture(agent)
+
+        self.assertEqual(
+            logger.events[-1],
+            {"event": "run_finished", "exit_code": 5, "exit_name": "TRUNCATED"},
+        )
 
     def test_exit_codes_keep_their_numbers(self) -> None:
         # Scripts depend on these numbers, so changing one is a breaking change.

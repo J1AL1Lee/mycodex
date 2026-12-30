@@ -26,3 +26,16 @@ class CliTests(unittest.TestCase):
     def test_run_requires_prompt(self) -> None:
         with self.assertRaises(SystemExit):
             parse_args(["run"])
+
+    def test_log_file_is_off_by_default(self) -> None:
+        self.assertIsNone(parse_args([]).log_file)
+        self.assertIsNone(parse_args(["run", "hi"]).log_file)
+
+    def test_log_file_after_run(self) -> None:
+        args = parse_args(["run", "--log-file", "run.jsonl", "hi"])
+        self.assertEqual(args.log_file, "run.jsonl")
+
+    def test_log_file_before_run_is_kept(self) -> None:
+        # Same trap as --max-turns: the run subparser must not overwrite it.
+        args = parse_args(["--log-file", "run.jsonl", "run", "hi"])
+        self.assertEqual(args.log_file, "run.jsonl")
