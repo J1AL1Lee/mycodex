@@ -57,11 +57,33 @@ class DeepSeekUsageTests(unittest.TestCase):
 
         self.assertIsNone(response.usage)
 
-    def test_missing_token_details_count_as_zero(self) -> None:
-        # The docs do not mark the *_details objects as required.
+    # The docs do not mark the *_details objects as required, and each one can be
+    # missing on its own, so each case is tested with only one of them missing.
+    def test_missing_input_details_keeps_reasoning_tokens(self) -> None:
         api_usage = SimpleNamespace(
             input_tokens=100,
             input_tokens_details=None,
+            output_tokens=20,
+            output_tokens_details=SimpleNamespace(reasoning_tokens=5),
+            total_tokens=120,
+        )
+
+        response = self.generate_with(completed_response(api_usage))
+
+        self.assertEqual(
+            response.usage,
+            Usage(
+                input_tokens=100,
+                cached_input_tokens=0,
+                output_tokens=20,
+                reasoning_tokens=5,
+            ),
+        )
+
+    def test_missing_output_details_keeps_cached_tokens(self) -> None:
+        api_usage = SimpleNamespace(
+            input_tokens=100,
+            input_tokens_details=SimpleNamespace(cached_tokens=40),
             output_tokens=20,
             output_tokens_details=None,
             total_tokens=120,
@@ -73,7 +95,7 @@ class DeepSeekUsageTests(unittest.TestCase):
             response.usage,
             Usage(
                 input_tokens=100,
-                cached_input_tokens=0,
+                cached_input_tokens=40,
                 output_tokens=20,
                 reasoning_tokens=0,
             ),

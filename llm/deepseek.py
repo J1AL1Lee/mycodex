@@ -58,16 +58,15 @@ class DeepSeekModelClient(ModelClient):
 
         usage = None
         if response.usage is not None:
-            cached_tokens = 0
-            reasoning_tokens = 0
-            if response.usage.input_tokens_details is not None:
-                cached_tokens = response.usage.input_tokens_details.cached_tokens
-                reasoning_tokens = response.usage.output_tokens_details.reasoning_tokens
+            input_details=response.usage.input_tokens_details
+            cached_tokens=input_details.cached_tokens if input_details else 0
+            output_details=response.usage.output_tokens_details
+            reasoning_tokens=output_details.reasoning_tokens if output_details else 0
             usage = Usage(
-                response.usage.input_tokens,
-                cached_tokens,
-                response.usage.output_tokens,
-                reasoning_tokens,
+                input_tokens=response.usage.input_tokens,
+                cached_input_tokens=cached_tokens,
+                output_tokens=response.usage.output_tokens,
+                reasoning_tokens=reasoning_tokens,
             )
 
         return ModelResponse(
