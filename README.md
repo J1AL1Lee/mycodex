@@ -23,6 +23,7 @@ It is intentionally small and educational, not a production coding agent.
 - Truncated model output is detected, and tool calls from a truncated response are never executed
 - Configurable output token limit, shell timeout, and maximum number of model calls
 - Optional JSON Lines event log with every model call, tool call, token count, estimated cost, duration, and the final result
+- Optional full-content debug trace of the prompt, system prompt, model output, and tool results
 - `shell` function tool with JSON argument validation, approval, timeout, and output limits
 - `apply_patch` custom tool with safe workspace-relative paths
 - `apply_patch` support for add, delete, and simple update operations
@@ -157,6 +158,7 @@ These options work in both modes. In run mode they can go before or after `run`.
 | `--shell-timeout SECONDS` | `60` | Time limit for each shell command |
 | `--max-turns N` | `50` | Maximum model calls for one task before giving up |
 | `--log-file PATH` | off | Append a JSON Lines event log to this file (see [Logging](#logging)) |
+| `--trace-file PATH` | off | Append a full-content debug trace to this file (see [Trace](#trace)) |
 
 If a response is cut off by `--max-output-tokens`, MyCodex stops with an error (exit code `5` in run mode) instead of running a partial tool call. Raise the limit and try again.
 
@@ -229,6 +231,39 @@ jq -c 'select(.event == "tool_call") | {name, duration_ms}' run.jsonl | sort -t:
 jq -c 'select(.event == "task_finished" and .status == "error") | {error_type, error}' run.jsonl
 ```
 
+## Trace
+
+`--trace-file` records what the model actually saw and did, for debugging: why it chose a tool, what a failed patch looked like, or what a command printed. It works in both modes, and the option can go before or after `run`:
+
+```bash
+mycodex run --log-file run.jsonl --trace-file trace.jsonl "Fix the failing test"
+```
+
+Like the event log, the file is JSON Lines, opened in append mode, and written and flushed one line at a time.
+
+> **Warning:** The trace contains your prompt, the system prompt, every shell command, every patch, and the full output of every tool, which can include file contents and secrets. Use it only for local debugging. Do not commit it or share it without reading it first.
+
+| Event | When | Fields |
+| --- | --- | --- |
+| `task_started` | A prompt starts | `prompt`, `instructions` (the system prompt) |
+| `model_output` | After each model call, including a truncated one | `turn`, `output` (the model's output items as returned: text, function call arguments, and patches) |
+| `tool_result` | After each tool call | `turn`, `name`, `call_id`, `output` (the full text the tool returned) |
+
+`turn` and `call_id` match the same fields in the event log, so the two files can be read side by side. Timing, tokens, cost, and errors are only in the event log.
+
+For example:
+
+```bash
+# Every command the model ran
+jq -r 'select(.event == "model_output") | .output[] | select(.type == "function_call") | .arguments | fromjson | .command' trace.jsonl
+
+# Every patch it sent
+jq -r 'select(.event == "model_output") | .output[] | select(.type == "custom_tool_call") | .input' trace.jsonl
+
+# Everything it said
+jq -r 'select(.event == "model_output") | .output[] | select(.type == "message") | .content[].text' trace.jsonl
+```
+
 ## Development
 
 The automated test suite is offline: it does not call DeepSeek and does not require an API key.
@@ -237,7 +272,7 @@ The automated test suite is offline: it does not call DeepSeek and does not requ
 python -m unittest discover -s tests -v
 ```
 
-The tests cover `apply_patch` (add, delete, update, path validation, and all-or-nothing preflight), the shell tool and its approval, the agent loop with `FakeModelClient`, tool errors, the turn limit, truncation handling, run mode and exit codes, command-line parsing, token usage and cost estimates, and event logging.
+The tests cover `apply_patch` (add, delete, update, path validation, and all-or-nothing preflight), the shell tool and its approval, the agent loop with `FakeModelClient`, tool errors, the turn limit, truncation handling, run mode and exit codes, command-line parsing, token usage and cost estimates, event logging, and tracing.
 
 Lint and format with [Ruff](https://docs.astral.sh/ruff/):
 

@@ -51,8 +51,11 @@ def main() -> None:
     else:
         approval = confirm_command
         shell_enabled = True
-    with open_logger(args.log_file) as logger:
-        agent = build_agent(args, api_key, approval, shell_enabled, logger)
+    with (
+        open_logger(args.log_file) as logger,
+        open_logger(args.trace_file) as tracer,
+    ):
+        agent = build_agent(args, api_key, approval, shell_enabled, logger, tracer)
         if args.command == "run":
             sys.exit(run_once(agent, args.prompt))
         else:
@@ -82,6 +85,7 @@ def build_agent(
     approval,
     shell_enabled: bool,
     logger: EventLogger,
+    tracer: EventLogger,
 ) -> Agent:
     workspace = Path.cwd().resolve()
 
@@ -112,6 +116,7 @@ def build_agent(
         instructions=build_instructions(workspace, registry.specs(), shell_enabled),
         logger=logger,
         pricing=DEEPSEEK_FLASH_PEAK,
+        tracer=tracer,
     )
     return agent
 
@@ -197,6 +202,11 @@ def add_common_options(parser: argparse.ArgumentParser, use_defaults: bool) -> N
         "--log-file",
         default=default(None),
         help="append JSON Lines events to this file",
+    )
+    parser.add_argument(
+        "--trace-file",
+        default=default(None),
+        help="append a full-content debug trace to this file",
     )
 
 

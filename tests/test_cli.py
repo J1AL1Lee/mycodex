@@ -39,3 +39,15 @@ class CliTests(unittest.TestCase):
         # Same trap as --max-turns: the run subparser must not overwrite it.
         args = parse_args(["--log-file", "run.jsonl", "run", "hi"])
         self.assertEqual(args.log_file, "run.jsonl")
+
+    def test_trace_file_is_off_by_default(self) -> None:
+        self.assertIsNone(parse_args([]).trace_file)
+        self.assertIsNone(parse_args(["run", "hi"]).trace_file)
+
+    def test_trace_file_after_run(self) -> None:
+        args = parse_args(["run", "--trace-file", "trace.jsonl", "hi"])
+        self.assertEqual(args.trace_file, "trace.jsonl")
+
+    def test_trace_file_before_run_is_kept(self) -> None:
+        args = parse_args(["--trace-file", "trace.jsonl", "run", "hi"])
+        self.assertEqual(args.trace_file, "trace.jsonl")
