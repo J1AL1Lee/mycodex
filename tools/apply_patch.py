@@ -7,11 +7,41 @@ from ..models import ExecutionContext, ToolCall, ToolSpec
 apply_patch_spec: ToolSpec = {
     "type": "custom",
     "name": "apply_patch",
-    "description": (
-        "Modify files using a patch. "
-        "Input must start with '*** Begin Patch' and end with "
-        "'*** End Patch'. Supports Add File, Delete File, and Update File."
-    ),
+    "description": """Add, delete, or edit files with a patch. This is the only way to change files.
+
+The input is plain text, not JSON:
+
+*** Begin Patch
+*** Add File: path/to/new.py
++first line of the new file
++
++every line starts with '+'; a lone '+' is an empty line
+*** Delete File: path/to/old.py
+*** Update File: path/to/existing.py
+@@
+ unchanged line, starts with a space
+-line to remove
++line to add
+ unchanged line
+@@
+ another unchanged line
+-another line to remove
++another line to add
+*** End Patch
+
+Rules:
+- Paths are relative to the working directory.
+- One patch can change several files, but each file at most once.
+- In Update File, every change starts with a line that is exactly '@@',
+  with nothing after it.
+- Every line after '@@' starts with ' ' (unchanged), '-' (remove) or '+' (add).
+  An empty line of the file is written as a single space.
+- The ' ' and '-' lines must match the file exactly, including indentation.
+  Include 2-3 unchanged lines around each change so the text occurs only once.
+- Changes in the same file must be in the order they appear in the file.
+- If any change fails, the whole patch is rejected and no file is changed.
+  Read the file again and send a corrected patch.
+- Not supported: '*** Move to', '*** End of File', and text after '@@'.""",
 }
 
 
