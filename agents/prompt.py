@@ -1,10 +1,15 @@
 import platform
 from pathlib import Path
+from typing import Literal
 
 from ..models import ToolSpec
 
+# full: any command can run once approved. read_only: only commands that
+# tools/readonly.py accepts run; everything else is denied.
+ShellMode = Literal["full", "read_only"]
 
-def build_instructions(cwd: Path, tools: list[ToolSpec], shell_enabled: bool) -> str:
+
+def build_instructions(cwd: Path, tools: list[ToolSpec], shell_mode: ShellMode) -> str:
     # Only the first line of each description: the full text is already sent
     # with the tool definitions.
     tool_lines = "\n".join(
@@ -14,15 +19,23 @@ def build_instructions(cwd: Path, tools: list[ToolSpec], shell_enabled: bool) ->
     )
     shell_name = "cmd.exe" if platform.system() == "Windows" else "/bin/sh"
 
-    if shell_enabled:
+    if shell_mode == "full":
         shell_rule = ""
     else:
-        shell_rule = (
-            "\n# This run\n"
-            "- Shell commands are disabled in this run. Do not call the shell tool. "
-            "You can still edit files with apply_patch. "
-            "Say in your final answer that you could not verify your changes.\n"
-        )
+        shell_rule = """
+# This run: read-only shell
+- Only read-only commands run in this session: cat, head, tail, wc, ls, pwd,
+  echo, grep, rg, find, diff, stat, file, sort, sed -n with a print-only
+  script such as 1,80p or /start/,/end/p, and cd into a folder of the working
+  directory. You can join them with |, && or ;.
+- Only files inside the working directory can be read: no absolute paths,
+  no ~ and no ..
+- Not allowed: redirections (>, <, 2>&1), $, backticks, and git.
+- Every other command is denied, including running tests or programs.
+- You can still edit files with apply_patch, but you cannot run anything to
+  verify your changes. Read the changed parts back instead, and say in your
+  final answer that you could not run the tests.
+"""
     return (
         f"""You are MyCodex, a coding agent working in the user's terminal.
 
@@ -54,7 +67,7 @@ def build_instructions(cwd: Path, tools: list[ToolSpec], shell_enabled: bool) ->
 - After changing anything, verify it yourself: run the tests or the program,
   or read the file back. Read the output before you claim success.
 - If verification fails, fix the problem and verify again.
-- If the user denies a command, do not retry it. Explain what you could not do.
+- If a command is denied, do not retry it. Explain what you could not do.
 - In the final answer, say what you changed and how you verified it. If you
   could not verify it, say so.
 """

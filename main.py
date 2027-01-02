@@ -2,18 +2,19 @@ import argparse
 import contextlib
 import os
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from enum import IntEnum
 from pathlib import Path
 
 from .agents.agent import Agent, IncompleteResponse, MaxTurnExceeded
-from .agents.prompt import build_instructions
+from .agents.prompt import ShellMode, build_instructions
 from .events import EventLogger, JsonlLogger, NullLogger
 from .llm.base import ModelError
 from .llm.deepseek import DeepSeekModelClient
 from .llm.pricing import DEEPSEEK_FLASH_PEAK
 from .models import ExecutionContext
 from .tools.apply_patch import apply_patch_spec, execute_apply_patch
+from .tools.readonly import is_read_only
 from .tools.registry import ToolRegistry
 from .tools.shell import execute_shell, shell_spec
 
@@ -45,17 +46,12 @@ def main() -> None:
     if not api_key:
         print("Error: DEEPSEEK_API_KEY is not set.", file=sys.stderr)
         sys.exit(ExitCode.CONFIG)
-    if args.command == "run":
-        approval = approve_all if args.yes else deny_all
-        shell_enabled = args.yes
-    else:
-        approval = confirm_command
-        shell_enabled = True
+    approval, shell_mode = shell_policy(args)
     with (
         open_logger(args.log_file) as logger,
         open_logger(args.trace_file) as tracer,
     ):
-        agent = build_agent(args, api_key, approval, shell_enabled, logger, tracer)
+        agent = build_agent(args, api_key, approval, shell_mode, logger, tracer)
         if args.command == "run":
             sys.exit(run_once(agent, args.prompt))
         else:
@@ -70,20 +66,33 @@ def confirm_command(command: str) -> bool:
     return answer in {"y", "yes"}
 
 
-def deny_all(command: str) -> bool:
+def approve_all(command: str) -> bool:
+    print(f"Command: {command}", file=sys.stderr)
+    return True
+
+
+def approve_read_only(command: str) -> bool:
+    if is_read_only(command):
+        print(f"Command: {command}", file=sys.stderr)
+        return True
+    print(f"Denied: {command}", file=sys.stderr)
     return False
 
 
-def approve_all(command) -> bool:
-    print(f"Command: {command}", file=sys.stderr)
-    return True
+def shell_policy(args: argparse.Namespace) -> tuple[Callable[[str], bool], ShellMode]:
+    """Choose who approves shell commands, and what the model is told about it."""
+    if args.command != "run":
+        return confirm_command, "full"
+    if args.yes:
+        return approve_all, "full"
+    return approve_read_only, "read_only"
 
 
 def build_agent(
     args: argparse.Namespace,
     api_key: str,
     approval,
-    shell_enabled: bool,
+    shell_mode: ShellMode,
     logger: EventLogger,
     tracer: EventLogger,
 ) -> Agent:
@@ -113,7 +122,7 @@ def build_agent(
         tool_registry=registry,
         context=context,
         max_turn=args.max_turns,
-        instructions=build_instructions(workspace, registry.specs(), shell_enabled),
+        instructions=build_instructions(workspace, registry.specs(), shell_mode),
         logger=logger,
         pricing=DEEPSEEK_FLASH_PEAK,
         tracer=tracer,

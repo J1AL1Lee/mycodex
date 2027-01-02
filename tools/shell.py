@@ -102,7 +102,7 @@ def execute_shell(
         return "Command blocked: no approval handler is configured."
 
     if not context.command_approval(command):
-        return "Command denied by user"
+        return "Command denied."
 
     try:
         completed = subprocess.run(

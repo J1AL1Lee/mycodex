@@ -69,7 +69,7 @@ class ShellToolTests(unittest.TestCase):
             denied_context,
         )
 
-        self.assertEqual(result, "Command denied by user")
+        self.assertEqual(result, "Command denied.")
         self.assertFalse(target.exists())
 
     def test_shell_blocks_commands_without_an_approval_handler(self) -> None:

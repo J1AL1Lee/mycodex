@@ -106,7 +106,7 @@ mycodex run "Add a docstring to every function in utils.py"
 
 In run mode nobody is there to approve commands, so:
 
-- By default, every shell command is denied. The model can still edit files with `apply_patch`, and it is told it cannot run commands, so it cannot verify its changes.
+- By default, only read-only commands run. The model can read and search files in the workspace and edit them with `apply_patch`, but it cannot run tests or programs, so it cannot verify its changes. Each command is printed to stderr as `Command: ...` if it ran, or `Denied: ...` if it did not.
 - With `--yes`, every shell command is approved automatically. Each command is printed to stderr as `Command: ...` so you can see what ran.
 
 ```bash
@@ -114,6 +114,23 @@ mycodex run --yes "Fix the failing test in tests/test_math.py"
 ```
 
 > **Warning:** `--yes` lets the model run any command it chooses, with your full user permissions and no sandbox. Use it only in a workspace you can afford to lose.
+
+#### Read-only commands
+
+Without `--yes`, a command runs only if every part of it is one of these:
+
+- `cat`, `head`, `tail`, `wc`, `ls`, `pwd`, `echo`, `grep`, `rg`, `find`, `diff`, `stat`, `file`, `sort`
+- `sed -n` with a script that only prints, such as `sed -n 10,20p` or `sed -n '/start/,/end/p'`
+- `cd` into a folder of the workspace
+
+Parts can be joined with `|`, `&&`, `||`, or `;`. Anything else is denied, including:
+
+- paths outside the workspace: absolute paths, `~`, and `..`
+- redirections (`>`, `<`, `2>&1`), `$`, backticks, and line breaks
+- options that write files or run other programs, such as `find -exec`, `find -delete`, `sort -o`, and `rg --pre`
+- `git`, because `apply_patch` can write `.git/config`, and some git settings run a command on a plain `git status`
+
+The check is deliberately strict, so some harmless commands are denied too. It is **not** a sandbox: it only reads the text of the command, and a symbolic link inside the workspace can still point to a file outside it. Whatever the model reads is sent to the model API.
 
 The final answer goes to stdout, and errors go to stderr, so you can save just the answer:
 
@@ -272,7 +289,7 @@ The automated test suite is offline: it does not call DeepSeek and does not requ
 python -m unittest discover -s tests -v
 ```
 
-The tests cover `apply_patch` (add, delete, update, path validation, and all-or-nothing preflight), the shell tool and its approval, the agent loop with `FakeModelClient`, tool errors, the turn limit, truncation handling, run mode and exit codes, command-line parsing, token usage and cost estimates, event logging, and tracing.
+The tests cover `apply_patch` (add, delete, update, path validation, and all-or-nothing preflight), the shell tool and its approval, the read-only command check, the agent loop with `FakeModelClient`, tool errors, the turn limit, truncation handling, run mode and exit codes, command-line parsing, token usage and cost estimates, event logging, and tracing.
 
 Lint and format with [Ruff](https://docs.astral.sh/ruff/):
 
@@ -300,6 +317,7 @@ mycodex/
 ├── tools/
 │   ├── registry.py         # Tool registration and dispatch
 │   ├── shell.py            # Shell tool
+│   ├── readonly.py         # Read-only command check for run mode
 │   └── apply_patch.py      # Custom patch tool
 └── tests/                  # Offline automated tests
 ```
@@ -310,4 +328,4 @@ mycodex/
 
 The shell tool rejects commands that look like they write files, such as `sed -i`, `> file`, `tee`, or a Python script that opens a file for writing, and tells the model to use `apply_patch` instead. This keeps a cooperative model on the right tool; it is **not** a security check. It only looks at the text of the command, so it is easy to get around, and it can reject a harmless command by mistake. `rm`, `mv`, `cp`, and `mkdir` are not rejected.
 
-There is no sandbox. In interactive mode every shell command needs your approval, but an approved command runs with your full user permissions. `apply_patch` edits files inside the workspace without asking, in both modes. Use MyCodex only in a controlled learning workspace, never in production or around important data.
+There is no sandbox. In interactive mode every shell command needs your approval, but an approved command runs with your full user permissions. In run mode without `--yes`, only [read-only commands](#read-only-commands) run. `apply_patch` edits files inside the workspace without asking, in both modes. Use MyCodex only in a controlled learning workspace, never in production or around important data.
