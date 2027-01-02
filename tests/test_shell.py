@@ -1,10 +1,11 @@
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
 
 from mycodex.models import ExecutionContext
-from mycodex.tools.shell import execute_shell, find_file_write
+from mycodex.tools.shell import execute_shell, find_file_write, truncate_middle
 
 
 class ShellToolTests(unittest.TestCase):
@@ -200,6 +201,100 @@ class ShellRejectsFileWritesTests(unittest.TestCase):
 
         self.assertIn("readable", result)
         self.assertEqual(self.approval_calls, ["echo readable"])
+
+
+def numbered_lines(count: int) -> str:
+    return "".join(f"line {number}\n" for number in range(1, count + 1))
+
+
+class TruncateMiddleTests(unittest.TestCase):
+    LIMIT = 1_000
+
+    def omitted_bytes(self, result: str) -> int:
+        match = re.search(r"\[\.\.\. ([\d,]+) bytes omitted", result)
+        self.assertIsNotNone(match, result)
+        return int(match.group(1).replace(",", ""))
+
+    def test_short_text_is_unchanged(self) -> None:
+        self.assertEqual(truncate_middle("hello\n", self.LIMIT), "hello\n")
+
+    def test_text_exactly_at_the_limit_is_unchanged(self) -> None:
+        text = "x" * self.LIMIT
+        self.assertEqual(truncate_middle(text, self.LIMIT), text)
+
+    def test_long_text_keeps_start_and_end_within_the_limit(self) -> None:
+        text = numbered_lines(1_000)
+
+        result = truncate_middle(text, self.LIMIT)
+
+        self.assertLessEqual(len(result.encode("utf-8")), self.LIMIT)
+        self.assertTrue(result.startswith("line 1\nline 2\n"))
+        self.assertTrue(result.endswith("line 999\nline 1000\n"))
+
+    def test_note_says_how_many_bytes_were_left_out(self) -> None:
+        text = numbered_lines(1_000)
+
+        result = truncate_middle(text, self.LIMIT)
+        note = re.search(r"\[\.\.\..*\.\.\.\]\n", result).group(0)
+
+        kept = len(result.encode("utf-8")) - len(note.encode("utf-8"))
+        self.assertEqual(self.omitted_bytes(result), len(text.encode("utf-8")) - kept)
+
+    def test_cuts_at_line_breaks(self) -> None:
+        result = truncate_middle(numbered_lines(1_000), self.LIMIT)
+
+        # Every line that is not the note is a whole line from the input.
+        for line in result.splitlines():
+            if not line.startswith("[..."):
+                self.assertRegex(line, r"^line \d+$")
+
+    def test_one_long_line_is_still_cut(self) -> None:
+        result = truncate_middle("a" * 5_000 + "b" * 5_000, self.LIMIT)
+
+        self.assertLessEqual(len(result.encode("utf-8")), self.LIMIT)
+        self.assertTrue(result.startswith("a"))
+        self.assertTrue(result.endswith("b"))
+        self.assertIn("bytes omitted", result)
+
+    def test_multibyte_characters_are_not_split(self) -> None:
+        # Each character is 3 bytes in UTF-8, so a byte cut can land inside one.
+        text = "中文" * 2_000
+
+        result = truncate_middle(text, self.LIMIT)
+
+        self.assertLessEqual(len(result.encode("utf-8")), self.LIMIT)
+        self.assertNotIn("\ufffd", result)
+        for line in result.splitlines():
+            if not line.startswith("[..."):
+                self.assertRegex(line, r"^[中文]+$")
+
+
+class ShellLongOutputTests(unittest.TestCase):
+    def test_long_output_keeps_exit_code_and_last_line(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            context = ExecutionContext(
+                workspace_root=root,
+                cwd=root,
+                command_approval=lambda command: True,
+                max_output_bytes=2_000,
+            )
+
+            result = execute_shell(
+                {
+                    "type": "function_call",
+                    "call_id": "shell_long",
+                    "name": "shell",
+                    "arguments": json.dumps({"command": "seq 1 20000"}),
+                },
+                context,
+            )
+
+        self.assertTrue(result.startswith("exit_code: 0\nstdout: 1\n"))
+        self.assertIn("bytes omitted", result)
+        # The last line of stdout, then the (empty) stderr.
+        self.assertTrue(result.endswith("20000\n\nstderr: "))
+        self.assertLessEqual(len(result.encode("utf-8")), 2_000)
 
 
 if __name__ == "__main__":

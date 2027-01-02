@@ -67,6 +67,45 @@ def find_file_write(command: str) -> str | None:
     return None
 
 
+def _omitted_note(omitted: int) -> str:
+    return (
+        f"[... {omitted:,} bytes omitted. Read large files in parts with sed -n, "
+        "or narrow the output with grep, head or tail. ...]\n"
+    )
+
+
+def truncate_middle(text: str, max_bytes: int) -> str:
+    """Keep the start and the end of `text`, and say how much was left out.
+
+    The start holds the exit code and the end holds test summaries and stderr,
+    so both matter more than the middle. The result is at most `max_bytes`.
+    """
+    data = text.encode("utf-8")
+    if len(data) <= max_bytes:
+        return text
+
+    # The note for the whole text is at least as long as the real one. One more
+    # byte for a line break, in case the start ends in the middle of a line.
+    budget = max_bytes - len(_omitted_note(len(data)).encode("utf-8")) - 1
+    head = data[: max(budget, 0) // 2]
+    tail = data[len(data) - (max(budget, 0) - len(head)) :]
+
+    # Cut at line breaks, so no half line is shown, unless that would throw
+    # away more than half of what is kept.
+    line_end = head.rfind(b"\n")
+    if line_end >= len(head) // 2:
+        head = head[: line_end + 1]
+    line_start = tail.find(b"\n")
+    if 0 <= line_start < len(tail) // 2:
+        tail = tail[line_start + 1 :]
+
+    omitted = len(data) - len(head) - len(tail)
+    start = head.decode("utf-8", errors="ignore")
+    if start and not start.endswith("\n"):
+        start += "\n"
+    return start + _omitted_note(omitted) + tail.decode("utf-8", errors="ignore")
+
+
 def execute_shell(
     call: ToolCall,
     context: ExecutionContext,
@@ -124,7 +163,4 @@ def execute_shell(
         f"stdout: {completed.stdout}\n"
         f"stderr: {completed.stderr}"
     )
-    return result.encode("utf-8")[: context.max_output_bytes].decode(
-        "utf-8",
-        errors="ignore",
-    )
+    return truncate_middle(result, context.max_output_bytes)

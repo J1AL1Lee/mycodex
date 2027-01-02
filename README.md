@@ -24,7 +24,7 @@ It is intentionally small and educational, not a production coding agent.
 - Configurable output token limit, shell timeout, and maximum number of model calls
 - Optional JSON Lines event log with every model call, tool call, token count, estimated cost, duration, and the final result
 - Optional full-content debug trace of the prompt, system prompt, model output, and tool results
-- `shell` function tool with JSON argument validation, approval, timeout, and output limits; commands that write files are rejected, so edits go through `apply_patch`
+- `shell` function tool with JSON argument validation, approval, timeout, and an output limit that keeps the start and the end of long output; commands that write files are rejected, so edits go through `apply_patch`
 - `apply_patch` custom tool with safe workspace-relative paths
 - `apply_patch` support for add, delete, and simple update operations
 - Offline automated tests using `unittest` and `FakeModelClient`

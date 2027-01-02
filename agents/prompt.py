@@ -51,8 +51,10 @@ def build_instructions(cwd: Path, tools: list[ToolSpec], shell_mode: ShellMode) 
 - Use the shell to read and search: cat, sed -n '1,200p' file, grep -n, ls.
 - Every command starts in the working directory, so you do not need to cd
   there first. A cd in one command does not carry over to the next one.
-- Command output is cut off after about 50,000 bytes. Read large files in
-  parts with sed -n, and use tail for long test output.
+- Command output over about 50,000 bytes keeps only its start and its end,
+  with a note saying how much of the middle was left out. When you see that
+  note, you have not seen the whole output: read large files in parts with
+  sed -n, and narrow long output with grep, head or tail.
 
 # Changing files
 - Change files only with apply_patch. Do not change files with shell commands:
