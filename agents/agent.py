@@ -49,6 +49,7 @@ class Agent:
         instructions: str = "",
         logger: EventLogger | None = None,
         pricing: Pricing | None = None,
+        tracer: EventLogger | None = None,
     ):
         self.model_client = model_client
         self.tool_registry = tool_registry
@@ -58,11 +59,18 @@ class Agent:
         self.instructions = instructions
         self.logger = logger or NullLogger()
         self.pricing = pricing
+        # `logger` records sizes only. `tracer` records full content, for debugging.
+        self.tracer = tracer or NullLogger()
 
     def run(self, user_message: InputText) -> OutputText:
         self.stats = TaskStats()
         start = time.perf_counter()
         self.logger.log("task_started", prompt_chars=len(user_message["text"]))
+        self.tracer.log(
+            "task_started",
+            prompt=user_message["text"],
+            instructions=self.instructions,
+        )
 
         try:
             result = self._run_turns(user_message)
@@ -98,6 +106,10 @@ class Agent:
                 self.instructions,
             )
             self._log_model_call(turn_count + 1, elapsed_ms(start), model_response)
+            # Before the truncation check, so a cut-off output is traced too.
+            self.tracer.log(
+                "model_output", turn=turn_count + 1, output=model_response.output
+            )
             final_text: OutputText | None = None
             called_a_tool = False
 
@@ -128,6 +140,13 @@ class Agent:
                         call_id=output["call_id"],
                         duration_ms=elapsed_ms(start),
                         output_chars=len(str(tool_output["output"])),
+                    )
+                    self.tracer.log(
+                        "tool_result",
+                        turn=turn_count + 1,
+                        name=output["name"],
+                        call_id=output["call_id"],
+                        output=tool_output["output"],
                     )
 
                     called_a_tool = True
