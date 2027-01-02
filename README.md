@@ -24,7 +24,7 @@ It is intentionally small and educational, not a production coding agent.
 - Configurable output token limit, shell timeout, and maximum number of model calls
 - Optional JSON Lines event log with every model call, tool call, token count, estimated cost, duration, and the final result
 - Optional full-content debug trace of the prompt, system prompt, model output, and tool results
-- `shell` function tool with JSON argument validation, approval, timeout, and output limits
+- `shell` function tool with JSON argument validation, approval, timeout, and output limits; commands that write files are rejected, so edits go through `apply_patch`
 - `apply_patch` custom tool with safe workspace-relative paths
 - `apply_patch` support for add, delete, and simple update operations
 - Offline automated tests using `unittest` and `FakeModelClient`
@@ -307,5 +307,7 @@ mycodex/
 ## Current limits
 
 `apply_patch` intentionally supports only a small subset of the official format. It does not support `*** Move to`, `*** End of File`, or named `@@` context headers.
+
+The shell tool rejects commands that look like they write files, such as `sed -i`, `> file`, `tee`, or a Python script that opens a file for writing, and tells the model to use `apply_patch` instead. This keeps a cooperative model on the right tool; it is **not** a security check. It only looks at the text of the command, so it is easy to get around, and it can reject a harmless command by mistake. `rm`, `mv`, `cp`, and `mkdir` are not rejected.
 
 There is no sandbox. In interactive mode every shell command needs your approval, but an approved command runs with your full user permissions. `apply_patch` edits files inside the workspace without asking, in both modes. Use MyCodex only in a controlled learning workspace, never in production or around important data.

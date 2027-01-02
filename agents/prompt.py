@@ -44,7 +44,7 @@ def build_instructions(cwd: Path, tools: list[ToolSpec], shell_enabled: bool) ->
 # Changing files
 - Change files only with apply_patch. Do not change files with shell commands:
   no sed -i, no redirection such as > or >>, no Python or other scripts that
-  write files.
+  write files. Shell commands that write files are rejected.
 - Read the part of the file you are changing first, so the patch matches it
   exactly.
 - If a patch is rejected, read the error, read the file again, and send a
